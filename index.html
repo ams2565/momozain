@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>시술 체크</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700;900&display=swap');
+:root {
+  --bg:#f6f5f2; --white:#ffffff; --border:#eeebe6; --text:#1a1a1a;
+  --sub:#949494; --muted:#ccc;
+  --cut-bg:#e7f4ff; --cut-color:#1c7ed6;
+  --svc-bg:#fff0f6; --svc-color:#d6336c;
+  --green:#40c057; --grape:#8e44ad;
+  --intern-bg:#f1f3f5; --intern-color:#495057;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'Noto Sans KR',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;}
+
+header{background:var(--white);border-bottom:1px solid var(--border);padding:0 24px;height:64px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100;}
+.header-left{display:flex;align-items:center;gap:20px;}
+.logo{font-size:18px;font-weight:900;letter-spacing:-0.5px;color:#1a1a1a;}
+.nav-tabs{display:flex;gap:4px;background:#f1f3f5;padding:4px;border-radius:12px;}
+.nav-tab{border:none;background:none;font-family:'Noto Sans KR',sans-serif;font-size:14px;font-weight:700;color:var(--sub);padding:8px 16px;border-radius:8px;cursor:pointer;transition:all 0.2s;}
+.nav-tab.active{background:var(--white);color:#1a1a1a;box-shadow:0 2px 5px rgba(0,0,0,0.05);}
+
+.header-right{display:flex;align-items:center;gap:12px;}
+.sum-pill{padding:6px 14px;border-radius:100px;font-size:13px;font-weight:800;}
+.sum-cut{background:var(--cut-bg);color:var(--cut-color);}
+.sum-svc{background:var(--svc-bg);color:var(--svc-color);}
+.btn-settings{background:var(--white);border:1px solid var(--border);color:var(--sub);padding:8px 14px;font-size:13px;border-radius:10px;cursor:pointer;font-family:'Noto Sans KR',sans-serif;display:flex;align-items:center;gap:6px;}
+
+.page{display:none;}
+.page.active{display:block;}
+
+/* 메인 리스트 레이아웃 */
+.check-main{max-width:1550px;margin:0 auto;padding:20px 24px;}
+.date-bar{font-size:14px;color:var(--sub);margin-bottom:20px;font-weight:700;display:flex;align-items:center;gap:8px;}
+.designer-grid{display:flex;flex-direction:column;gap:12px;}
+
+.d-card {
+  background: var(--white);
+  border-radius: 20px;
+  padding: 16px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  box-shadow: 0 4px 10px rgba(0,0,0,0.02);
+  border: 1px solid var(--border);
+  transition: transform 0.2s;
+}
+.d-card-top {
+  display: flex;
+  align-items: center;
+  gap: 25px;
+  padding-bottom: 14px;
+}
+.d-card-bottom {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+  min-width: 0;
+}
+.d-card:hover { transform: translateY(-2px); box-shadow: 0 6px 15px rgba(0,0,0,0.04); }
+.d-card.inactive { opacity: 0.5; filter: grayscale(1); pointer-events: none; }
+
+/* 1. 프로필 영역 */
+.d-profile { min-width: 145px; flex-shrink: 0; display: flex; flex-direction: column; gap: 2px; }
+.d-role-badge { font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 4px; width: fit-content; margin-bottom: 2px; }
+.role-designer { background: #e7f5ff; color: #1c7ed6; }
+.role-intern { background: #f1f3f5; color: #495057; }
+.d-name { font-size: 26px; font-weight: 900; color: #1a1a1a; letter-spacing: -0.5px; }
+.d-status { font-size: 12px; font-weight: 700; color: var(--sub); }
+.d-status.active { color: #f08c00; }
+
+/* 2. 통계 박스 */
+.d-stats { display: flex; gap: 6px; flex-shrink: 0; }
+.stat-box {
+  width: 76px; height: 76px;
+  border-radius: 14px;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  gap: 1px;
+}
+.stat-box.cut { background: var(--cut-bg); color: var(--cut-color); }
+.stat-box.svc { background: var(--svc-bg); color: var(--svc-color); }
+.stat-val { font-size: 28px; font-weight: 900; line-height: 1; }
+.stat-lbl { font-size: 10px; font-weight: 800; opacity: 0.8; }
+
+/* 3. 버튼 영역 */
+.d-actions { display: flex; gap: 8px; min-width: 160px; flex-shrink: 0; justify-content: center; }
+.act-btn {
+  border: none; border-radius: 12px;
+  width: 72px; height: 68px;
+  color: #fff; font-family: inherit;
+  font-size: 14px; font-weight: 900;
+  cursor: pointer; transition: transform 0.1s, opacity 0.2s;
+  display: flex; align-items: center; justify-content: center;
+}
+.act-btn:active { transform: scale(0.95); }
+.act-btn.cut { background: #228be6; }
+.act-btn.svc { background: #e64980; }
+.intern-msg { font-size: 13px; color: var(--muted); font-weight: 700; text-align: center; width: 100%; line-height: 1.4; }
+
+/* 4. 로그 영역 */
+.d-logs {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 4px 0;
+}
+.log-pill {
+  background: #f8f9fa;
+  border: 1px solid var(--border);
+  border-radius: 100px;
+  padding: 5px 12px;
+  display: flex; align-items: center; gap: 6px;
+  white-space: nowrap; flex-shrink: 0;
+}
+.log-tag-small { width: 14px; height: 14px; border-radius: 4px; font-size: 9px; color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 900; }
+.log-tag-small.cut { background: var(--cut-color); }
+.log-tag-small.svc { background: var(--svc-color); }
+.log-time-text { font-size: 13px; font-weight: 700; color: #444; }
+.log-x { background: none; border: none; color: #fa5252; cursor: pointer; font-size: 16px; font-weight: 300; display: flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 50%; }
+
+/* 5. 스티커 영역 (고정 20구 자동 페이지네이션) */
+.d-stickers { width: 230px; flex-shrink: 0; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; border-left: 1px solid var(--border); padding-left: 16px; margin-left: 16px; }
+.sticker-header { width: 100%; display: flex; justify-content: space-between; align-items: center; margin-bottom: 2px; }
+.sticker-meta { display: flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 900; color: var(--grape); }
+.sticker-nav { display: flex; gap: 4px; align-items: center; }
+.nav-arrow { background: #f1f3f5; border: none; border-radius: 4px; width: 22px; height: 22px; cursor: pointer; font-size: 12px; font-weight: 900; display: flex; align-items: center; justify-content: center; color: var(--sub); }
+.nav-arrow:hover { background: #e9ecef; color: var(--text); }
+.nav-page-info { font-size: 11px; font-weight: 800; color: var(--sub); margin: 0 4px; }
+
+.sticker-grid-fixed {
+  display: grid;
+  grid-template-columns: repeat(10, 14px);
+  grid-template-rows: repeat(2, 14px);
+  gap: 5px;
+}
+.s-dot { width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid #eee; background: #fff; cursor: pointer; transition: 0.1s; }
+.s-dot.filled { background: var(--grape); border-color: var(--grape); box-shadow: 0 1px 3px rgba(142,68,173,0.3); }
+.s-dot.next { border: 1.5px dashed var(--muted); background: none; }
+
+/* 통계 및 순위 */
+.stats-main { max-width: 1200px; margin: 0 auto; padding: 40px 24px; }
+.kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 24px; }
+.kpi-card { background: #fff; padding: 24px; border-radius: 20px; text-align: center; border: 1px solid var(--border); box-shadow: 0 2px 5px rgba(0,0,0,0.02); }
+.kpi-val { font-size: 32px; font-weight: 900; }
+.kpi-label { font-size: 12px; font-weight: 800; color: var(--sub); margin-bottom: 4px; }
+
+.rank-section { background:#fff; padding:30px; border-radius:24px; border:1px solid var(--border); margin-bottom: 20px; }
+.rank-table { width:100%; border-collapse:collapse; }
+.rank-table tr { border-bottom:1px solid #f1f3f5; }
+.rank-table td { padding:15px; font-weight:900; }
+
+/* 모달 및 설정 */
+.backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.3); backdrop-filter: blur(4px); display: none; align-items: center; justify-content: center; z-index: 200; }
+.backdrop.open { display: flex; }
+.modal { background: #fff; border-radius: 28px; padding: 32px; width: 100%; max-width: 550px; box-shadow: 0 20px 40px rgba(0,0,0,0.1); max-height: 90vh; overflow-y: auto; }
+.modal-title { font-size: 20px; font-weight: 900; margin-bottom: 24px; }
+
+.drag-item { display: flex; align-items: center; gap: 10px; background: #f8f9fa; border: 1px solid var(--border); border-radius: 12px; padding: 10px; margin-bottom: 8px; }
+.dn-input { flex: 1; border: 1px solid var(--border); border-radius: 8px; padding: 8px; font-weight: 700; outline: none; }
+.role-select { border: 1px solid var(--border); border-radius: 8px; padding: 8px; font-size: 13px; font-weight: 700; outline: none; background: #fff; color: #1a1a1a; cursor: pointer; }
+
+.toast { position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%) translateY(20px); background: #1a1a1a; color: #fff; padding: 12px 24px; border-radius: 14px; font-size: 14px; font-weight: 700; opacity: 0; transition: 0.3s; z-index: 300; pointer-events: none; }
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+@media (max-width: 768px) {
+    .d-card { padding: 14px 16px; }
+    .d-card-top { flex-wrap: wrap; gap: 12px; }
+    .d-card-bottom { flex-wrap: wrap; gap: 10px; }
+    .d-stickers { width: 100%; border-left: none; margin-left: 0; padding-left: 0; align-items: flex-start; border-top: 1px solid var(--border); padding-top: 10px; }
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-left">
+    
+    <div class="nav-tabs">
+      <button class="nav-tab active" onclick="showPage('check',this)">📋 체크</button>
+      <button class="nav-tab" onclick="showPage('timeline',this)">🕐 타임라인</button>
+      <button class="nav-tab" onclick="showPage('stats',this)">📊 통계</button>
+    </div>
+  </div>
+  <div class="header-right">
+    <span class="sum-pill sum-cut" id="sumCut">이달 커트 0</span>
+    <span class="sum-pill sum-svc" id="sumSvc">이달 시술 0</span>
+    <button class="btn-settings" onclick="openSettings()">⚙ 설정</button>
+  </div>
+</header>
+
+<div id="page-check" class="page active">
+  <div class="check-main">
+    <div class="date-bar" id="dateBar"></div>
+    <div class="designer-grid" id="designerGrid"></div>
+  </div>
+</div>
+
+<div id="page-timeline" class="page">
+  <div class="timeline-main">
+    <div id="timelineList" style="padding: 20px; max-width: 900px; margin: 0 auto;"></div>
+  </div>
+</div>
+
+<div id="page-stats" class="page">
+  <div class="stats-main">
+    <div id="monthSelector" style="display:flex; gap:8px; margin-bottom:24px; overflow-x:auto; padding-bottom:10px;"></div>
+    
+    <div class="kpi-row">
+      <div class="kpi-card"><div class="kpi-label">총 방문</div><div class="kpi-val" id="kpiTotal">0</div></div>
+      <div class="kpi-card"><div class="kpi-label" style="color:var(--cut-color);">커트 합계</div><div class="kpi-val" id="kpiCut">0</div></div>
+      <div class="kpi-card"><div class="kpi-label" style="color:var(--svc-color);">시술 합계</div><div class="kpi-val" id="kpiSvc">0</div></div>
+      <div class="kpi-card"><div class="kpi-label" style="color:var(--green);">일 평균</div><div class="kpi-val" id="kpiAvg">0</div></div>
+    </div>
+
+    <div class="rank-section">
+      <h3 style="margin-bottom:20px; font-weight:900;">🏆 시술 실적 순위 (디자이너)</h3>
+      <table id="rankTable" class="rank-table"></table>
+    </div>
+
+    <div class="rank-section" style="border-color: var(--grape);">
+      <h3 style="margin-bottom:20px; font-weight:900; color: var(--grape);">🍇 포도송이 순위 (전체 누적)</h3>
+      <table id="stickerRankTable" class="rank-table"></table>
+    </div>
+  </div>
+</div>
+
+<div id="settingsModal" class="backdrop">
+  <div class="modal">
+    <div class="modal-title">⚙ 설정</div>
+    
+    <span style="font-size:12px; font-weight:800; color:var(--sub); display:block; margin-bottom:10px; text-transform:uppercase;">팀원 관리 (직급 선택)</span>
+    <ul id="dragList" style="list-style:none; margin-bottom:16px;"></ul>
+    <button onclick="addDesigner()" style="width:100%; padding:12px; border:1px dashed var(--muted); background:none; border-radius:12px; cursor:pointer; font-weight:700; margin-bottom:24px; color:var(--sub);">+ 팀원 추가</button>
+    
+    <span style="font-size:12px; font-weight:800; color:var(--sub); display:block; margin-bottom:10px; text-transform:uppercase;">데이터 관리</span>
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:24px;">
+        <button onclick="exportData()" style="padding:12px; background:#e7f5ff; border:none; border-radius:12px; color:var(--cut-color); font-weight:700; cursor:pointer;">📤 백업 (내보내기)</button>
+        <button onclick="document.getElementById('importFile').click()" style="padding:12px; background:#f1f3f5; border:none; border-radius:12px; font-weight:700; cursor:pointer;">📥 복구 (가져오기)</button>
+    </div>
+    <input type="file" id="importFile" accept=".json" style="display:none" onchange="importData(event)">
+
+    <span style="font-size:12px; font-weight:800; color:var(--sub); display:block; margin-bottom:10px; text-transform:uppercase;">위험 구역</span>
+    <div style="display:flex; flex-direction:column; gap:8px; margin-bottom:32px;">
+        <button onclick="resetStickers()" style="width:100%; padding:12px; background:#fff5f5; border:none; border-radius:12px; color:#fa5252; font-weight:700; cursor:pointer;">🍇 포도알 전체 초기화</button>
+        <button onclick="resetMonth()" style="width:100%; padding:12px; background:#fff5f5; border:none; border-radius:12px; color:#fa5252; font-weight:700; cursor:pointer;">🔄 이번 달 시술 데이터 초기화</button>
+    </div>
+
+    <div style="display:flex; gap:10px;">
+      <button onclick="closeModal('settingsModal')" style="flex:1; padding:16px; border:none; background:#f1f3f5; border-radius:16px; font-weight:700; cursor:pointer; color:var(--sub);">닫기</button>
+      <button onclick="saveSettings()" style="flex:2; padding:16px; border:none; background:#1a1a1a; color:#fff; border-radius:16px; font-weight:700; cursor:pointer;">저장하기</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+var state = {
+  designers: [
+    {id:1, name:'헤라', role:'designer', active:true},
+    {id:2, name:'지아', role:'designer', active:true},
+    {id:3, name:'초이', role:'designer', active:true},
+    {id:4, name:'채율', role:'designer', active:true},
+    {id:5, name:'새봄', role:'intern', active:true},
+    {id:6, name:'종선', role:'intern', active:true}
+  ],
+  date: today()
+};
+var log = [];
+var stickers = {};
+var stickerPage = {}; // 디자이너별 현재 보고있는 포도송이 판 번호
+var tempD = [];
+var logIdSeq = 1;
+var selMonth = thisMonth();
+
+function today() { return new Date().toISOString().slice(0, 10); }
+function thisMonth() { return new Date().toISOString().slice(0, 7); }
+function nowTime() {
+    const n = new Date();
+    return String(n.getHours()).padStart(2, '0') + ':' + String(n.getMinutes()).padStart(2, '0');
+}
+
+function save() {
+  localStorage.setItem('salon_pro_state_v5', JSON.stringify(state));
+  localStorage.setItem('salon_pro_log_v5', JSON.stringify(log));
+  localStorage.setItem('salon_pro_stickers_v5', JSON.stringify(stickers));
+}
+
+function load() {
+  try {
+    const s = JSON.parse(localStorage.getItem('salon_pro_state_v5'));
+    if (s) state = s;
+    const l = JSON.parse(localStorage.getItem('salon_pro_log_v5') || '[]');
+    log = l;
+    logIdSeq = log.reduce((m, e) => Math.max(m, e.id || 0), 0) + 1;
+    const st = JSON.parse(localStorage.getItem('salon_pro_stickers_v5') || '{}');
+    stickers = st;
+  } catch(e) {}
+}
+
+function renderCheck() {
+  const d = new Date();
+  const days = ['일','월','화','수','목','금','토'];
+  document.getElementById('dateBar').innerHTML = `📅 ${d.getFullYear()}년 ${d.getMonth()+1}월 ${d.getDate()}일 ${days[d.getDay()]}요일`;
+  
+  let html = '';
+  let designerCount = 0;
+
+  state.designers.filter(d => d.active).forEach((d) => {
+    const isIntern = d.role === 'intern';
+    if (!isIntern) designerCount++;
+
+    const tLog = log.filter(l => l.date === today() && l.designerId === d.id).sort((a,b) => b.ts - a.ts);
+    const mLog = log.filter(l => l.month === thisMonth() && l.designerId === d.id);
+    const cut = mLog.filter(e => e.service === 'cut').length;
+    const svc = mLog.filter(e => e.service === 'svc').length;
+    const last = tLog.length > 0 ? tLog[0] : null;
+
+    // 포도송이 판(페이지) 계산 로직
+    const totalS = stickers[d.id] || 0;
+    // 초기 렌더링 시 현재 포도알 개수에 맞는 판을 보여줌
+    if (stickerPage[d.id] === undefined) {
+      stickerPage[d.id] = Math.max(1, Math.ceil((totalS + 1) / 20));
+      // 만약 정확히 20, 40개라면 다음 빈 판을 보여줄 수 있도록 보정
+      if (totalS > 0 && totalS % 20 === 0) {
+          stickerPage[d.id] = (totalS / 20) + 1;
+      }
+    }
+    const curP = stickerPage[d.id];
+
+    html += `
+    <div class="d-card">
+      <div class="d-card-top">
+        <div class="d-profile">
+          <span class="d-role-badge ${isIntern?'role-intern':'role-designer'}">${isIntern?'인턴':'디자이너'}</span>
+          <span class="d-no" style="font-size:10px; font-weight:800; color:var(--muted);">${isIntern ? 'INTERN' : 'NO.0' + designerCount}</span>
+          <span class="d-name">${d.name}</span>
+          <span class="d-status ${last?'active':''}">${last ? `● ${last.time} (${last.service==='cut'?'커트':'시술'})` : (isIntern ? '기록 대기' : '대기 중')}</span>
+        </div>
+        
+        <div class="d-stats" style="${isIntern ? 'visibility:hidden' : ''}">
+          <div class="stat-box cut"><span class="stat-val">${cut}</span><span class="stat-lbl">이달 커트</span></div>
+          <div class="stat-box svc"><span class="stat-val">${svc}</span><span class="stat-lbl">이달 시술</span></div>
+        </div>
+
+        <div class="d-actions">
+          ${isIntern ? 
+            '<div class="intern-msg">인턴은<br>포도알 전용</div>' : 
+            `<button class="act-btn cut" onclick="doCheck(${d.id},'cut')">커트 +</button>
+             <button class="act-btn svc" onclick="doCheck(${d.id},'svc')">시술 +</button>`
+          }
+        </div>
+      </div>
+
+      <div class="d-card-bottom">
+        <div class="d-logs">
+          ${tLog.length === 0 ? '<span style="font-size:12px; color:var(--muted); font-weight:700;">오늘 시술 없음</span>' : tLog.map(e => `
+            <div class="log-pill">
+              <span class="log-tag-small ${e.service}">${e.service==='cut'?'C':'S'}</span>
+              <span class="log-time-text">${e.time}</span>
+              <button class="log-x" onclick="undoEntry(${e.id})">×</button>
+            </div>
+          `).join('')}
+        </div>
+
+        <div class="d-stickers">
+          <div class="sticker-header">
+             <div class="sticker-meta">🍇 <span>${totalS}알</span></div>
+             <div class="sticker-nav">
+                <button class="nav-arrow" onclick="moveStickerPage(${d.id}, -1)"> < </button>
+                <span class="nav-page-info">${curP}판</span>
+                <button class="nav-arrow" onclick="moveStickerPage(${d.id}, 1)"> > </button>
+             </div>
+          </div>
+          <div class="sticker-grid-fixed">${buildMiniStickers(d.id, curP)}</div>
+        </div>
+      </div>
+    </div>`;
+  });
+  document.getElementById('designerGrid').innerHTML = html;
+  renderHeader();
+}
+
+function buildMiniStickers(dId, pageNum) {
+  const totalS = stickers[dId] || 0;
+  const startIdx = (pageNum - 1) * 20;
+  let dots = '';
+  for (let i = 0; i < 20; i++) {
+    const globalIdx = startIdx + i;
+    const isFilled = globalIdx < totalS;
+    const isNext = globalIdx === totalS;
+    
+    const cls = isFilled ? ' filled' : (isNext ? ' next' : '');
+    dots += `<div class="s-dot${cls}" onclick="toggleSticker(${dId},${globalIdx})"></div>`;
+  }
+  return dots;
+}
+
+function moveStickerPage(dId, dir) {
+  const totalS = stickers[dId] || 0;
+  const maxP = Math.max(1, Math.ceil((totalS + 1) / 20));
+  let targetP = (stickerPage[dId] || 1) + dir;
+  if (targetP < 1) targetP = 1;
+  if (targetP > maxP) targetP = maxP;
+  
+  stickerPage[dId] = targetP;
+  renderCheck();
+}
+
+function toggleSticker(dId, globalIdx) {
+  dId = String(dId);
+  const count = stickers[dId] || 0;
+  if (globalIdx < count) {
+    // 취소 로직
+    stickers[dId] = count - 1;
+    // 판 자동 전환: 20, 40, 60... 번째 알을 취소하면 자동으로 이전 판으로 이동
+    if (stickers[dId] > 0 && stickers[dId] % 20 === 0) {
+      stickerPage[dId] = Math.max(1, (stickers[dId] / 20));
+    }
+  } else if (globalIdx === count) {
+    // 추가 로직
+    stickers[dId] = count + 1;
+    // 판 자동 전환: 21, 41, 61... 번째 알이 채워지면 자동으로 다음 판으로 이동
+    if (stickers[dId] > 1 && (stickers[dId] - 1) % 20 === 0) {
+      stickerPage[dId] = Math.ceil(stickers[dId] / 20);
+    }
+  }
+  save(); 
+  renderCheck();
+}
+
+function renderHeader() {
+  const mLog = log.filter(l => l.month === thisMonth());
+  document.getElementById('sumCut').textContent = '이달 커트 ' + mLog.filter(e => e.service === 'cut').length;
+  document.getElementById('sumSvc').textContent = '이달 시술 ' + mLog.filter(e => e.service === 'svc').length;
+}
+
+function doCheck(dId, type) {
+  const d = state.designers.find(x => x.id === dId);
+  const entry = { id: logIdSeq++, date: today(), month: thisMonth(), designerId: dId, designerName: d.name, service: type, time: nowTime(), ts: Date.now() };
+  log.push(entry);
+  save();
+  renderCheck();
+  toast(`${d.name} ${type==='cut'?'커트':'시술'} 등록`);
+}
+
+function undoEntry(eid) {
+  const idx = log.findIndex(e => e.id === eid);
+  if (idx === -1) return;
+  const entry = log[idx];
+  
+  log.splice(idx, 1); 
+  save(); 
+  renderCheck(); 
+  toast('취소되었습니다.');
+}
+
+function showPage(p, el) {
+  document.querySelectorAll('.page').forEach(pg => pg.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('page-'+p).classList.add('active');
+  if(el) el.classList.add('active');
+  if (p === 'timeline') renderTimeline();
+  if (p === 'stats') renderStats();
+}
+
+function renderTimeline() {
+  const tLog = log.filter(l => l.date === today()).sort((a,b) => b.ts - a.ts);
+  document.getElementById('timelineList').innerHTML = tLog.length === 0 ? 
+    '<div style="text-align:center; padding:100px 0; color:var(--sub); font-weight:700;">오늘 시술 내역이 없습니다.</div>' : 
+    tLog.map(e => `
+    <div style="background:#fff; padding:18px 24px; border-radius:20px; margin-bottom:10px; display:flex; justify-content:space-between; align-items:center; border:1px solid var(--border);">
+      <div style="display:flex; align-items:center; gap:16px;">
+        <span style="font-weight:900; color:var(--sub); min-width:50px;">${e.time}</span>
+        <span style="padding:5px 12px; border-radius:8px; font-size:12px; font-weight:800; background:${e.service==='cut'?'var(--cut-bg)':'var(--svc-bg)'}; color:${e.service==='cut'?'var(--cut-color)':'var(--svc-color)'}">${e.service==='cut'?'커트':'시술'}</span>
+        <span style="font-weight:900; font-size:18px;">${e.designerName}</span>
+      </div>
+      <button onclick="undoEntry(${e.id}); renderTimeline();" style="border:none; background:none; color:#fa5252; font-weight:700; cursor:pointer; padding:10px;">삭제</button>
+    </div>`).join('');
+}
+
+function renderStats() {
+    const months = [...new Set(log.map(l => l.month))];
+    if (!months.includes(thisMonth())) months.push(thisMonth());
+    months.sort().reverse();
+    document.getElementById('monthSelector').innerHTML = months.map(m => `<button onclick="selMonth='${m}';renderStats()" style="padding:10px 20px; border-radius:12px; border:1px solid var(--border); background:${m===selMonth?'#1a1a1a':'#fff'}; color:${m===selMonth?'#fff':'#1a1a1a'}; cursor:pointer; font-weight:700;">${m}</button>`).join('');
+
+    const mLog = log.filter(l => l.month === selMonth);
+    const dayList = [...new Set(mLog.map(l => l.date))];
+    const days = dayList.length || 1;
+    
+    document.getElementById('kpiTotal').textContent = mLog.length;
+    document.getElementById('kpiCut').textContent = mLog.filter(l => l.service==='cut').length;
+    document.getElementById('kpiSvc').textContent = mLog.filter(l => l.service==='svc').length;
+    document.getElementById('kpiAvg').textContent = (mLog.length / days).toFixed(1);
+
+    const dRanks = state.designers.filter(d => d.role === 'designer').map(d => {
+        const count = mLog.filter(l => l.designerId === d.id).length;
+        return { name: d.name, count };
+    }).sort((a,b) => b.count - a.count);
+
+    document.getElementById('rankTable').innerHTML = dRanks.map((r, i) => `
+        <tr>
+            <td style="color:var(--sub); width:60px;">#${i+1}</td>
+            <td style="font-size:18px;">${r.name}</td>
+            <td style="text-align:right; font-size:20px;">${r.count}건</td>
+        </tr>`).join('');
+
+    const sRanks = state.designers.map(d => {
+        return { name: d.name, role: d.role, count: stickers[d.id] || 0 };
+    }).sort((a,b) => b.count - a.count);
+
+    document.getElementById('stickerRankTable').innerHTML = sRanks.map((r, i) => `
+        <tr>
+            <td style="color:var(--sub); width:60px;">#${i+1}</td>
+            <td style="font-size:18px;">${r.name} <span style="font-size:11px; color:var(--sub)">${r.role==='intern'?'(인턴)':'(디자이너)'}</span></td>
+            <td style="text-align:right; font-size:20px; color:var(--grape);">${r.count}알</td>
+        </tr>`).join('');
+}
+
+function openSettings() {
+  tempD = JSON.parse(JSON.stringify(state.designers));
+  renderDragList();
+  document.getElementById('settingsModal').classList.add('open');
+}
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+function renderDragList() {
+  document.getElementById('dragList').innerHTML = tempD.map((d, i) => `
+    <li class="drag-item">
+      <input class="dn-input" value="${d.name}" oninput="tempD[${i}].name=this.value">
+      <select class="role-select" onchange="tempD[${i}].role=this.value">
+        <option value="designer" ${d.role==='designer'?'selected':''}>디자이너</option>
+        <option value="intern" ${d.role==='intern'?'selected':''}>인턴</option>
+      </select>
+      <button onclick="tempD[${i}].active=!tempD[${i}].active;renderDragList()" style="border:none; background:none; font-size:11px; font-weight:900; color:${d.active?'var(--green)':'var(--muted)'}; cursor:pointer; min-width:40px;">${d.active?'활성':'중지'}</button>
+      <button onclick="tempD.splice(${i},1);renderDragList()" style="border:none; background:none; color:#fa5252; cursor:pointer; font-weight:900; padding: 5px 10px;">삭제</button>
+    </li>`).join('');
+}
+function addDesigner() { tempD.push({ id: Date.now(), name: '신규', role: 'designer', active: true }); renderDragList(); }
+function saveSettings() { state.designers = tempD; save(); renderCheck(); closeModal('settingsModal'); toast('저장되었습니다.'); }
+
+function exportData() {
+  const data = { state, log, stickers, version: "5.2" };
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `momo-jane-data-${today()}.json`;
+  a.click();
+}
+function importData(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    try {
+      const data = JSON.parse(ev.target.result);
+      if (confirm('기존 데이터를 백업 데이터로 복구하시겠습니까? 현재 기록은 삭제됩니다.')) {
+        state = data.state; log = data.log; stickers = data.stickers || {};
+        save(); location.reload();
+      }
+    } catch(err) { alert('파일이 올바르지 않습니다.'); }
+  };
+  reader.readAsText(file);
+}
+
+function resetStickers() { if(confirm('모든 팀원의 포도알을 0으로 초기화할까요?')) { stickers = {}; save(); renderCheck(); toast('포도송이 초기화 완료'); } }
+function resetMonth() { if(confirm('이번 달의 모든 시술 기록을 초기화할까요?')) { log = log.filter(l => l.month !== thisMonth()); save(); renderCheck(); toast('이번 달 데이터 초기화 완료'); } }
+
+function toast(m) { const t = document.getElementById('toast'); t.textContent = m; t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 2000); }
+
+load();
+renderCheck();
+</script>
+</body>
+</html>
